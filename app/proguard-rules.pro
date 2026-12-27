@@ -30,3 +30,6 @@
 
 # SLF4J (used by jcifs-ng)
 -dontwarn org.slf4j.**
+
+# Google Play Services Auth
+-dontwarn com.google.android.gms.**

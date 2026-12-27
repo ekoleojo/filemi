@@ -1,12 +1,15 @@
 package com.shiftandchangemedia.filemi
 
 import android.Manifest
+import android.accounts.AccountManager
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.compose.setContent
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -14,6 +17,10 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.common.api.ApiException
 import com.shiftandchangemedia.filemi.ui.FilemiRoot
 import com.shiftandchangemedia.filemi.ui.state.FilemiViewModel
 
@@ -48,6 +55,38 @@ class MainActivity : AppCompatActivity() {
         viewModel.refreshPermissionState()
     }
 
+    // Native Android Google Drive Authorization result launcher (1-tap consent sheet)
+    private val googleDriveAuthLauncher = registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            runCatching {
+                val authResult = Identity.getAuthorizationClient(this)
+                    .getAuthorizationResultFromIntent(result.data)
+                val token = authResult.accessToken
+                if (!token.isNullOrBlank()) {
+                    viewModel.completeNativeGoogleSignIn(token)
+                } else {
+                    viewModel.emitMessage("Google Drive sign-in did not return an access token.")
+                }
+            }.onFailure { err ->
+                handleNativeGoogleSignInFailure(err)
+            }
+        } else {
+            viewModel.emitMessage("Google sign-in cancelled")
+        }
+    }
+
+    // Native Android Google Account picker launcher (lets users pick any Gmail account on the phone)
+    private val googleAccountPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val chosenEmail = result.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
+            requestNativeDriveAuthorization(chosenEmail)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestRuntimePermissionsIfNeeded()
@@ -58,7 +97,8 @@ class MainActivity : AppCompatActivity() {
                 viewModel = viewModel,
                 onRequestAllFilesPermission = { openAllFilesAccessSettings() },
                 onMountSafFolder = { safTreeLauncher.launch(null) },
-                onRequestBiometricUnlock = { triggerBiometricUnlock() }
+                onRequestBiometricUnlock = { triggerBiometricUnlock() },
+                onSignInWithGoogle = { chooseAccountFirst -> startOneTapGoogleSignIn(chooseAccountFirst) }
             )
         }
     }
@@ -72,6 +112,79 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshPermissionState()
+    }
+
+    /**
+     * Intuitive 1-tap Google Sign-In using Android's built-in Google account chooser and
+     * Play Services AuthorizationClient — zero Client ID or developer setup required for users.
+     */
+    private fun startOneTapGoogleSignIn(chooseAccountFirst: Boolean) {
+        val playAvailable = GoogleApiAvailability.getInstance()
+            .isGooglePlayServicesAvailable(this) == ConnectionResult.SUCCESS
+
+        if (!playAvailable) {
+            val fallbackClientId = viewModel.container.prefs.driveClientId
+            if (fallbackClientId.isNotBlank()) {
+                viewModel.startGoogleDriveSignIn(fallbackClientId, viewModel.container.prefs.driveClientSecret)
+            } else {
+                viewModel.emitMessage("Google Play Services is unavailable on this device. Open ⋮ → Developer OAuth Settings to sign in via browser.")
+            }
+            return
+        }
+
+        if (chooseAccountFirst) {
+            val pickerIntent = AccountManager.newChooseAccountIntent(
+                null,
+                null,
+                arrayOf("com.google"),
+                null,
+                null,
+                null,
+                null
+            )
+            runCatching { googleAccountPickerLauncher.launch(pickerIntent) }
+                .onFailure { requestNativeDriveAuthorization(null) }
+        } else {
+            requestNativeDriveAuthorization(null)
+        }
+    }
+
+    private fun requestNativeDriveAuthorization(accountEmail: String?) {
+        val request = viewModel.container.driveAuth.buildNativeAuthorizationRequest(accountEmail)
+        Identity.getAuthorizationClient(this)
+            .authorize(request)
+            .addOnSuccessListener { authResult ->
+                if (authResult.hasResolution() && authResult.pendingIntent != null) {
+                    val intentSender = IntentSenderRequest.Builder(authResult.pendingIntent!!.intentSender).build()
+                    googleDriveAuthLauncher.launch(intentSender)
+                } else {
+                    val token = authResult.accessToken
+                    if (!token.isNullOrBlank()) {
+                        viewModel.completeNativeGoogleSignIn(token)
+                    } else {
+                        viewModel.emitMessage("Could not retrieve Google Drive access. Please try again.")
+                    }
+                }
+            }
+            .addOnFailureListener { err ->
+                handleNativeGoogleSignInFailure(err)
+            }
+    }
+
+    private fun handleNativeGoogleSignInFailure(err: Throwable) {
+        val fallbackClientId = viewModel.container.prefs.driveClientId
+        if (fallbackClientId.isNotBlank()) {
+            viewModel.startGoogleDriveSignIn(fallbackClientId, viewModel.container.prefs.driveClientSecret)
+            return
+        }
+        val statusCode = (err as? ApiException)?.statusCode
+        val friendly = when (statusCode) {
+            10 -> "App signing SHA-1 needs one-time registration in Google Cloud Console for native 1-tap Google login."
+            7 -> "No internet connection. Connect to Wi-Fi or mobile data and try again."
+            16 -> "Google sign-in cancelled."
+            else -> "Google sign-in couldn't complete (${err.localizedMessage ?: "unknown error"}). Try again or check ⋮ → Developer OAuth Settings."
+        }
+        viewModel.emitMessage(friendly)
     }
 
     private fun handleOAuthIntent(intent: Intent?) {

@@ -23,7 +23,8 @@ fun FilemiRoot(
     viewModel: FilemiViewModel,
     onRequestAllFilesPermission: () -> Unit,
     onMountSafFolder: () -> Unit,
-    onRequestBiometricUnlock: () -> Unit
+    onRequestBiometricUnlock: () -> Unit,
+    onSignInWithGoogle: (chooseAccountFirst: Boolean) -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     val wifiState by viewModel.wifiShareState.collectAsState()
@@ -111,7 +112,8 @@ fun FilemiRoot(
                             onOpenDriveShared = {
                                 viewModel.selectDestination(MainDestination.CLOUD)
                                 viewModel.selectDriveSection(DriveSection.SHARED_WITH_ME)
-                            }
+                            },
+                            onSignInWithGoogle = { onSignInWithGoogle(true) }
                         )
                         MainDestination.EXPLORER -> ExplorerScreen(
                             state = state,
@@ -121,6 +123,7 @@ fun FilemiRoot(
                         MainDestination.CLOUD -> CloudDriveScreen(
                             state = state,
                             viewModel = viewModel,
+                            onSignInWithGoogle = onSignInWithGoogle,
                             onShowQr = { t, s, u -> qrModal = Triple(t, s, u) }
                         )
                         MainDestination.BACKUP_SHARE -> BackupAndShareScreen(

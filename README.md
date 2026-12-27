@@ -14,8 +14,9 @@
 - **Safe Recycle Bin (Trash)**: Soft-delete with 1-tap restore to original paths or permanent purge.
 
 ### Extended Google Drive Integration
-- **Multi-Account OAuth 2.0 (PKCE + Device Code)**: Browse **My Drive**, **Shared with me**, **Shared Drives**, **Starred**, **Recent**, and **Trash** across multiple Google accounts.
-- **Public Shared Folder Opener**: Paste any `drive.google.com/drive/folders/...` URL to browse and download shared folders immediately.
+- **1-Tap Native "Continue with Google"**: Uses Android's built-in Google account chooser & Google Play Services `AuthorizationClient` (`com.google.android.gms:play-services-auth`) with silent background token refresh — no Client ID or technical configuration for end users.
+- **Full Drive Explorer**: Browse **My Drive**, **Shared with me**, **Shared Drives**, **Starred**, **Recent**, and **Trash** across multiple Google accounts.
+- **Zero-Login Public Shared Folder Opener**: Paste any `drive.google.com/drive/folders/...` link to browse and download shared folders immediately — even before signing in.
 - **Offline Cache & Sharing Permissions**: Pin Drive files offline, create public viewer links with QR codes, rename, star, upload (resumable chunked uploads), and organize folders.
 
 ### Easy Google Drive Backup Engine
@@ -31,16 +32,18 @@
 - **Network Drives**: Connect directly to **SMB2/SMB3 (Windows/Mac/NAS LAN)**, **SFTP (SSH)**, **FTP/FTPS**, and **WebDAV** servers.
 - **Encrypted File Vault**: Hardware-backed **AndroidKeyStore AES-256-GCM** encryption protected by **BiometricPrompt** (fingerprint/face) and fallback PIN.
 
-## Google Drive OAuth Setup
+## One-Time App Owner Setup (for 1-Tap Google Sign-In)
+End users never configure anything — they just tap **Continue with Google** and pick their Google account on their phone. To authorize this signed release build with Google Play Services once:
 1. Open [Google Cloud Console](https://console.cloud.google.com/) → **APIs & Services** → enable **Google Drive API**.
-2. Under **Credentials**, create an OAuth 2.0 Client ID (Android or Desktop/TV client) and authorize redirect URI:
-   `com.shiftandchangemedia.filemi:/oauth2redirect`
-3. In Filemi → **Drive** → tap **Connect Google Drive**, enter your Client ID, and sign in via Browser (PKCE) or Device Code.
-4. Optional build-time defaults: export `FILEMI_GDRIVE_CLIENT_ID` and `FILEMI_GDRIVE_API_KEY` before running Gradle.
+2. Configure the **OAuth consent screen** (External) and add scope `https://www.googleapis.com/auth/drive`.
+3. Under **Credentials** → **Create Credentials** → **OAuth client ID** → **Android**:
+   - **Package name**: `com.shiftandchangemedia.filemi`
+   - **SHA-1 certificate fingerprint**: `0F:BD:3A:54:E9:7D:CD:4C:76:8A:EA:07:90:26:68:16:33:84:7A:55`
+   *(If publishing on Google Play with Play App Signing, also add the App Signing SHA-1 from Play Console → Setup → App signing.)*
 
 ## Deliverables
-- **Signed/Release APK**: `release/Filemi-v1.0.0.apk`
-- **Play Store Bundle (AAB)**: `release/Filemi-v1.0.0.aab`
+- **Signed Release APK**: `release/Filemi-v1.1.0.apk`
+- **Play Store Bundle (AAB)**: `release/Filemi-v1.1.0.aab`
 - **Store Graphics**: `store-assets/app-icon-512x512.png`, `store-assets/feature-graphic-1024x500.png`
 - **Privacy Policy**: `PRIVACY_POLICY.md`
 

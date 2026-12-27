@@ -12,8 +12,8 @@ android {
         applicationId = "com.shiftandchangemedia.filemi"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -112,7 +112,11 @@ dependencies {
 
     // Coroutines & Networking
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // Native 1-Tap Google Sign-In & Drive Authorization
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
 
     // Media & Images
     implementation("androidx.media3:media3-exoplayer:1.4.1")

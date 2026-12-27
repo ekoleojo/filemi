@@ -12,6 +12,12 @@ enum class DriveSection(val label: String) {
     PUBLIC_FOLDER("Public Link")
 }
 
+enum class DriveAuthMethod {
+    GOOGLE_NATIVE,
+    OAUTH_PKCE,
+    DIRECT_TOKEN
+}
+
 data class DriveAccount(
     val id: String = UUID.randomUUID().toString(),
     val email: String,
@@ -22,7 +28,8 @@ data class DriveAccount(
     val clientId: String = "",
     val clientSecret: String = "",
     val storageUsedBytes: Long = 0L,
-    val storageLimitBytes: Long = 0L
+    val storageLimitBytes: Long = 0L,
+    val authMethod: DriveAuthMethod = DriveAuthMethod.GOOGLE_NATIVE
 ) {
     val isTokenExpired: Boolean
         get() = expiresAtMs > 0L && System.currentTimeMillis() >= (expiresAtMs - 60_000L)

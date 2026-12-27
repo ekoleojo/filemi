@@ -86,7 +86,8 @@ class GoogleDriveApiClient(
     }
 
     /**
-     * Lists a public Google Drive shared folder using either a signed-in account's token or an API key.
+     * Lists a public Google Drive shared folder using a signed-in account, an API key,
+     * or a zero-login fallback via Google Drive's public embeddedfolderview page.
      */
     suspend fun listPublicSharedFolder(
         folderIdOrUrl: String,
@@ -94,30 +95,43 @@ class GoogleDriveApiClient(
     ): Result<List<FileItem>> = withContext(Dispatchers.IO) {
         runCatching {
             val folderId = extractDriveFolderId(folderIdOrUrl)
-                ?: throw IllegalArgumentException("Could not parse a Google Drive folder ID from: $folderIdOrUrl")
-
-            val urlBuilder = "$BASE_URL/files".toHttpUrl().newBuilder()
-                .addQueryParameter("q", "'$folderId' in parents and trashed = false")
-                .addQueryParameter("fields", FILE_LIST_FIELDS)
-                .addQueryParameter("pageSize", "200")
-                .addQueryParameter("orderBy", "folder,name_natural")
-                .addQueryParameter("supportsAllDrives", "true")
-                .addQueryParameter("includeItemsFromAllDrives", "true")
+                ?: throw IllegalArgumentException("Could not find a Google Drive folder ID in that link.")
 
             val token = accountId?.let { auth.getValidAccessToken(it).getOrNull() }
                 ?: prefs.loadDriveAccounts().firstOrNull()?.let { auth.getValidAccessToken(it.id).getOrNull() }
 
-            val reqBuilder = Request.Builder()
-            if (!token.isNullOrBlank()) {
-                reqBuilder.header("Authorization", "Bearer $token")
-            } else if (prefs.driveApiKey.isNotBlank()) {
-                urlBuilder.addQueryParameter("key", prefs.driveApiKey)
-            } else {
-                throw IllegalStateException("Sign in to Google Drive or configure a Google Drive API Key to browse public folder links.")
+            if (!token.isNullOrBlank() || prefs.driveApiKey.isNotBlank()) {
+                val urlBuilder = "$BASE_URL/files".toHttpUrl().newBuilder()
+                    .addQueryParameter("q", "'$folderId' in parents and trashed = false")
+                    .addQueryParameter("fields", FILE_LIST_FIELDS)
+                    .addQueryParameter("pageSize", "200")
+                    .addQueryParameter("orderBy", "folder,name_natural")
+                    .addQueryParameter("supportsAllDrives", "true")
+                    .addQueryParameter("includeItemsFromAllDrives", "true")
+                val reqBuilder = Request.Builder()
+                if (!token.isNullOrBlank()) {
+                    reqBuilder.header("Authorization", "Bearer $token")
+                } else {
+                    urlBuilder.addQueryParameter("key", prefs.driveApiKey)
+                }
+                val apiResult = runCatching { executeJson(reqBuilder.url(urlBuilder.build()).build()) }
+                if (apiResult.isSuccess) {
+                    return@runCatching parseFileArray(apiResult.getOrThrow().optJSONArray("files"), accountId)
+                }
             }
 
-            val json = executeJson(reqBuilder.url(urlBuilder.build()).build())
-            parseFileArray(json.optJSONArray("files"), accountId)
+            // Zero-login fallback: fetch public embedded folder page directly!
+            val embedReq = Request.Builder()
+                .url("https://drive.google.com/embeddedfolderview?id=$folderId#list")
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36")
+                .build()
+            val html = http.newCall(embedReq).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    throw IllegalStateException("This folder isn't publicly accessible (HTTP ${resp.code}). Sign in with Google to view private shared folders.")
+                }
+                resp.body?.string().orEmpty()
+            }
+            parseEmbeddedPublicFolderHtml(html, folderId)
         }
     }
 
@@ -267,25 +281,33 @@ class GoogleDriveApiClient(
                 else -> "application/pdf"
             }
 
-            val urlBuilder = if (isGoogleDoc) {
-                "$BASE_URL/files/$fileId/export".toHttpUrl().newBuilder()
-                    .addQueryParameter("mimeType", exportMime)
+            val req = if (!token.isNullOrBlank() || prefs.driveApiKey.isNotBlank()) {
+                val urlBuilder = if (isGoogleDoc) {
+                    "$BASE_URL/files/$fileId/export".toHttpUrl().newBuilder()
+                        .addQueryParameter("mimeType", exportMime)
+                } else {
+                    "$BASE_URL/files/$fileId".toHttpUrl().newBuilder()
+                        .addQueryParameter("alt", "media")
+                        .addQueryParameter("supportsAllDrives", "true")
+                }
+                val reqBuilder = Request.Builder()
+                if (!token.isNullOrBlank()) {
+                    reqBuilder.header("Authorization", "Bearer $token")
+                } else {
+                    urlBuilder.addQueryParameter("key", prefs.driveApiKey)
+                }
+                reqBuilder.url(urlBuilder.build()).build()
             } else {
-                "$BASE_URL/files/$fileId".toHttpUrl().newBuilder()
-                    .addQueryParameter("alt", "media")
-                    .addQueryParameter("supportsAllDrives", "true")
-            }
-            val reqBuilder = Request.Builder()
-            if (!token.isNullOrBlank()) {
-                reqBuilder.header("Authorization", "Bearer $token")
-            } else if (prefs.driveApiKey.isNotBlank()) {
-                urlBuilder.addQueryParameter("key", prefs.driveApiKey)
+                Request.Builder()
+                    .url("https://drive.usercontent.google.com/download?id=$fileId&export=download&confirm=t")
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36")
+                    .build()
             }
 
             targetFile.parentFile?.mkdirs()
-            http.newCall(reqBuilder.url(urlBuilder.build()).build()).execute().use { resp ->
+            http.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
-                    throw IllegalStateException("Download failed (${resp.code}): ${resp.body?.string().orEmpty()}")
+                    throw IllegalStateException("Download failed (${resp.code}): ${resp.body?.string().orEmpty().take(180)}")
                 }
                 val body = resp.body ?: throw IllegalStateException("Empty download stream")
                 body.byteStream().use { input ->
@@ -507,6 +529,47 @@ class GoogleDriveApiClient(
                 if (!match.isNullOrBlank()) return match
             }
             return null
+        }
+
+        /**
+         * Parses entries from Google Drive's public `embeddedfolderview?id=<id>#list` HTML page,
+         * allowing non-technical users to open and browse any public shared folder link with zero setup.
+         */
+        fun parseEmbeddedPublicFolderHtml(html: String, parentFolderId: String): List<FileItem> {
+            val results = mutableListOf<FileItem>()
+            val seenIds = mutableSetOf<String>()
+            val entryPattern = Regex(
+                """id="entry-([a-zA-Z0-9_-]+)".*?href="(https://drive\.google\.com/[^"]+)".*?<div class="flip-entry-title">([^<]+)</div>""",
+                setOf(RegexOption.DOT_MATCHES_ALL)
+            )
+            entryPattern.findAll(html).forEach { match ->
+                val id = match.groupValues[1]
+                val href = match.groupValues[2]
+                val rawTitle = match.groupValues[3]
+                    .replace("&amp;", "&")
+                    .replace("&lt;", "<")
+                    .replace("&gt;", ">")
+                    .replace("&quot;", "\"")
+                    .replace("&#39;", "'")
+                    .trim()
+                if (id.isNotBlank() && seenIds.add(id)) {
+                    val isDir = href.contains("/folders/")
+                    results += FileItem(
+                        id = id,
+                        name = rawTitle.ifBlank { id },
+                        path = "gdrive://public/$id",
+                        isDirectory = isDir,
+                        sizeBytes = 0L,
+                        lastModifiedMs = 0L,
+                        mimeType = if (isDir) FOLDER_MIME else Formatters.guessMimeType(rawTitle),
+                        source = FileSource.GDRIVE,
+                        isShared = true,
+                        webViewLink = href,
+                        parentId = parentFolderId
+                    )
+                }
+            }
+            return results.sortedWith(compareByDescending<FileItem> { it.isDirectory }.thenBy { it.name.lowercase() })
         }
     }
 }

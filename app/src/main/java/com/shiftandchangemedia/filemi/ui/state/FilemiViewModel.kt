@@ -786,6 +786,20 @@ class FilemiViewModel(application: Application) : AndroidViewModel(application) 
         emitMessage("Saved Google Drive API configuration")
     }
 
+    fun completeNativeGoogleSignIn(accessToken: String) {
+        viewModelScope.launch {
+            setBusy(true, "Signing in to Google Drive…")
+            container.driveAuth.completeNativeGoogleSignIn(accessToken).onSuccess { account ->
+                refreshDriveAccounts(selectId = account.id)
+                _uiState.update { it.copy(destination = MainDestination.CLOUD) }
+                emitMessage("Signed in as ${account.email}")
+            }.onFailure { err ->
+                emitMessage(err.message ?: "Could not finish Google sign-in")
+            }
+            setBusy(false)
+        }
+    }
+
     fun startGoogleDriveSignIn(clientId: String, clientSecret: String) {
         prefs.driveClientId = clientId
         prefs.driveClientSecret = clientSecret

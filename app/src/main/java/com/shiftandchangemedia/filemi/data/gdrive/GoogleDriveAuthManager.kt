@@ -1,13 +1,19 @@
 package com.shiftandchangemedia.filemi.data.gdrive
 
+import android.accounts.Account
 import android.content.Context
 import android.net.Uri
 import android.util.Base64
 import androidx.browser.customtabs.CustomTabsIntent
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
 import com.shiftandchangemedia.filemi.data.PrefsStore
 import com.shiftandchangemedia.filemi.model.DeviceCodeSession
 import com.shiftandchangemedia.filemi.model.DriveAccount
+import com.shiftandchangemedia.filemi.model.DriveAuthMethod
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
@@ -27,10 +33,45 @@ class GoogleDriveAuthManager(
     private var pendingClientId: String? = null
     private var pendingClientSecret: String? = null
 
+    fun buildNativeAuthorizationRequest(accountEmail: String? = null): AuthorizationRequest {
+        val builder = AuthorizationRequest.builder()
+            .setRequestedScopes(
+                listOf(
+                    Scope("https://www.googleapis.com/auth/drive"),
+                    Scope("email"),
+                    Scope("profile")
+                )
+            )
+        if (!accountEmail.isNullOrBlank()) {
+            builder.setAccount(Account(accountEmail, "com.google"))
+        }
+        return builder.build()
+    }
+
+    /**
+     * Completes 1-tap native Android Google Sign-In after Play Services AuthorizationClient returns an access token.
+     */
+    suspend fun completeNativeGoogleSignIn(accessToken: String): Result<DriveAccount> = withContext(Dispatchers.IO) {
+        runCatching {
+            val clean = accessToken.trim()
+            require(clean.isNotEmpty()) { "Google Sign-In did not return an access token." }
+            val account = buildAccountFromToken(
+                accessToken = clean,
+                refreshToken = "",
+                expiresAtMs = System.currentTimeMillis() + 50 * 60_000L,
+                clientId = "",
+                clientSecret = "",
+                authMethod = DriveAuthMethod.GOOGLE_NATIVE
+            )
+            saveOrUpdateAccount(account)
+            account
+        }
+    }
+
     fun startPkceSignIn(clientId: String, clientSecret: String = ""): Result<Unit> = runCatching {
         val cleanClientId = clientId.trim()
         require(cleanClientId.isNotEmpty()) {
-            "Enter your Google OAuth Client ID first (Android or Desktop client from Google Cloud Console)."
+            "No custom OAuth Client ID configured."
         }
         val verifier = generateCodeVerifier()
         val challenge = generateCodeChallenge(verifier)
@@ -101,7 +142,8 @@ class GoogleDriveAuthManager(
                 refreshToken = refreshToken,
                 expiresAtMs = System.currentTimeMillis() + expiresInSec * 1000L,
                 clientId = clientId,
-                clientSecret = clientSecret
+                clientSecret = clientSecret,
+                authMethod = DriveAuthMethod.OAUTH_PKCE
             )
             saveOrUpdateAccount(account)
             pendingCodeVerifier = null
@@ -162,7 +204,8 @@ class GoogleDriveAuthManager(
                 refreshToken = json.optString("refresh_token", ""),
                 expiresAtMs = System.currentTimeMillis() + json.optLong("expires_in", 3600L) * 1000L,
                 clientId = clientId.trim(),
-                clientSecret = clientSecret.trim()
+                clientSecret = clientSecret.trim(),
+                authMethod = DriveAuthMethod.OAUTH_PKCE
             )
             saveOrUpdateAccount(account)
             account
@@ -178,7 +221,8 @@ class GoogleDriveAuthManager(
                 refreshToken = "",
                 expiresAtMs = System.currentTimeMillis() + 3500_000L,
                 clientId = prefs.driveClientId,
-                clientSecret = prefs.driveClientSecret
+                clientSecret = prefs.driveClientSecret,
+                authMethod = DriveAuthMethod.DIRECT_TOKEN
             )
             saveOrUpdateAccount(account)
             account
@@ -190,9 +234,33 @@ class GoogleDriveAuthManager(
             val accounts = prefs.loadDriveAccounts()
             val account = accounts.firstOrNull { it.id == accountId }
                 ?: throw IllegalStateException("Google Drive account not found")
-            if (!account.isTokenExpired || account.refreshToken.isBlank()) {
+            if (!account.isTokenExpired) {
                 return@runCatching account.accessToken
             }
+
+            // Silent refresh for 1-tap Native Google Play Services Sign-In
+            if (account.authMethod == DriveAuthMethod.GOOGLE_NATIVE) {
+                val refreshed = runCatching {
+                    val authResult = Identity.getAuthorizationClient(context)
+                        .authorize(buildNativeAuthorizationRequest(account.email))
+                        .await()
+                    authResult.accessToken
+                }.getOrNull()
+                if (!refreshed.isNullOrBlank()) {
+                    val updated = account.copy(
+                        accessToken = refreshed,
+                        expiresAtMs = System.currentTimeMillis() + 50 * 60_000L
+                    )
+                    saveOrUpdateAccount(updated)
+                    return@runCatching refreshed
+                }
+                return@runCatching account.accessToken
+            }
+
+            if (account.refreshToken.isBlank()) {
+                return@runCatching account.accessToken
+            }
+
             val clientId = account.clientId.ifBlank { prefs.driveClientId }
             val clientSecret = account.clientSecret.ifBlank { prefs.driveClientSecret }
             val formBuilder = FormBody.Builder()
@@ -216,26 +284,6 @@ class GoogleDriveAuthManager(
         }
     }
 
-    suspend fun refreshAccountQuota(accountId: String): Result<DriveAccount> = withContext(Dispatchers.IO) {
-        runCatching {
-            val token = getValidAccessToken(accountId).getOrThrow()
-            val accounts = prefs.loadDriveAccounts()
-            val current = accounts.firstOrNull { it.id == accountId }
-                ?: throw IllegalStateException("Account not found")
-            val about = fetchAbout(token)
-            val user = about.optJSONObject("user")
-            val quota = about.optJSONObject("storageQuota")
-            val updated = current.copy(
-                email = user?.optString("emailAddress", current.email) ?: current.email,
-                displayName = user?.optString("displayName", current.displayName) ?: current.displayName,
-                storageUsedBytes = quota?.optString("usage", "0")?.toLongOrNull() ?: current.storageUsedBytes,
-                storageLimitBytes = quota?.optString("limit", "0")?.toLongOrNull() ?: current.storageLimitBytes
-            )
-            saveOrUpdateAccount(updated)
-            updated
-        }
-    }
-
     fun removeAccount(accountId: String) {
         val remaining = prefs.loadDriveAccounts().filterNot { it.id == accountId }
         prefs.saveDriveAccounts(remaining)
@@ -246,7 +294,8 @@ class GoogleDriveAuthManager(
         refreshToken: String,
         expiresAtMs: Long,
         clientId: String,
-        clientSecret: String
+        clientSecret: String,
+        authMethod: DriveAuthMethod
     ): DriveAccount {
         val about = fetchAbout(accessToken)
         val user = about.optJSONObject("user")
@@ -264,7 +313,8 @@ class GoogleDriveAuthManager(
             clientId = clientId,
             clientSecret = clientSecret,
             storageUsedBytes = quota?.optString("usage", "0")?.toLongOrNull() ?: 0L,
-            storageLimitBytes = quota?.optString("limit", "0")?.toLongOrNull() ?: 0L
+            storageLimitBytes = quota?.optString("limit", "0")?.toLongOrNull() ?: 0L,
+            authMethod = authMethod
         )
     }
 

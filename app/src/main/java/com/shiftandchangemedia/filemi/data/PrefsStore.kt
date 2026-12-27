@@ -60,7 +60,9 @@ class PrefsStore(context: Context) {
                     clientId = o.optString("clientId", ""),
                     clientSecret = o.optString("clientSecret", ""),
                     storageUsedBytes = o.optLong("storageUsedBytes", 0L),
-                    storageLimitBytes = o.optLong("storageLimitBytes", 0L)
+                    storageLimitBytes = o.optLong("storageLimitBytes", 0L),
+                    authMethod = runCatching { DriveAuthMethod.valueOf(o.optString("authMethod", "GOOGLE_NATIVE")) }
+                        .getOrDefault(DriveAuthMethod.GOOGLE_NATIVE)
                 )
             }
         }.getOrDefault(emptyList())
@@ -80,6 +82,7 @@ class PrefsStore(context: Context) {
                 put("clientSecret", a.clientSecret)
                 put("storageUsedBytes", a.storageUsedBytes)
                 put("storageLimitBytes", a.storageLimitBytes)
+                put("authMethod", a.authMethod.name)
             })
         }
         prefs.edit().putString(KEY_DRIVE_ACCOUNTS, arr.toString()).apply()

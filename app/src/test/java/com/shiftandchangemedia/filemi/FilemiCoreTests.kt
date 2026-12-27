@@ -145,6 +145,25 @@ class FilemiCoreTests {
             "1DirectFolderId12345",
             GoogleDriveApiClient.extractDriveFolderId("1DirectFolderId12345")
         )
+
+        val sampleEmbeddedHtml = """
+            <div class="flip-entry" id="entry-1FolderSub123">
+              <a href="https://drive.google.com/drive/folders/1FolderSub123?usp=drive_web">
+                <div class="flip-entry-title">Holiday Photos</div>
+              </a>
+            </div>
+            <div class="flip-entry" id="entry-1FileDoc456">
+              <a href="https://drive.google.com/file/d/1FileDoc456/view?usp=drive_web">
+                <div class="flip-entry-title">Itinerary &amp; Notes.pdf</div>
+              </a>
+            </div>
+        """.trimIndent()
+        val parsed = GoogleDriveApiClient.parseEmbeddedPublicFolderHtml(sampleEmbeddedHtml, "rootFolder")
+        assertEquals(2, parsed.size)
+        assertTrue(parsed[0].isDirectory)
+        assertEquals("Holiday Photos", parsed[0].name)
+        assertFalse(parsed[1].isDirectory)
+        assertEquals("Itinerary & Notes.pdf", parsed[1].name)
     }
 
     @Test

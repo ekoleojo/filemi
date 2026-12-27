@@ -37,7 +37,8 @@ fun HomeScreen(
     onOpenCategory: (MediaCategory) -> Unit,
     onOpenBookmark: (Bookmark) -> Unit,
     onNavigateDestination: (MainDestination) -> Unit,
-    onOpenDriveShared: () -> Unit
+    onOpenDriveShared: () -> Unit,
+    onSignInWithGoogle: () -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -202,10 +203,13 @@ fun HomeScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         Button(
-                            onClick = { onNavigateDestination(MainDestination.CLOUD) },
+                            onClick = {
+                                if (acc != null) onNavigateDestination(MainDestination.CLOUD)
+                                else onSignInWithGoogle()
+                            },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text(if (acc != null) "Open Drive" else "Connect Drive")
+                            Text(if (acc != null) "Open Drive" else "Sign in with Google")
                         }
                         OutlinedButton(
                             onClick = onOpenDriveShared,
