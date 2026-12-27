@@ -261,6 +261,27 @@ private fun TextEditorScreen(
     onSave: (File, String) -> Unit
 ) {
     var content by remember(viewer.localFile) { mutableStateOf(viewer.initialContent) }
+    var savedContent by remember(viewer.localFile) { mutableStateOf(viewer.initialContent) }
+    var showDiscard by remember { mutableStateOf(false) }
+    val dirty = content != savedContent
+    val requestClose = { if (dirty) showDiscard = true else onClose() }
+    androidx.activity.compose.BackHandler { requestClose() }
+    if (showDiscard) {
+        AlertDialog(
+            onDismissRequest = { showDiscard = false },
+            title = { Text("Unsaved changes") },
+            text = { Text("Save changes to ${viewer.file.name} before closing?") },
+            confirmButton = {
+                TextButton(onClick = { onSave(viewer.localFile, content); showDiscard = false; onClose() }) { Text("Save") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { showDiscard = false }) { Text("Cancel") }
+                    TextButton(onClick = { showDiscard = false; onClose() }) { Text("Discard") }
+                }
+            }
+        )
+    }
     val lineCount = remember(content) { content.count { it == '\n' } + 1 }
 
     Scaffold(
@@ -268,15 +289,15 @@ private fun TextEditorScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text(viewer.file.name, maxLines = 1)
+                        Text(viewer.file.name + if (dirty) " *" else "", maxLines = 1)
                         Text("$lineCount lines • ${Formatters.formatBytes(content.toByteArray().size.toLong())}", style = MaterialTheme.typography.labelSmall)
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                    IconButton(onClick = { requestClose() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
                 actions = {
-                    Button(onClick = { onSave(viewer.localFile, content) }, modifier = Modifier.padding(end = 8.dp)) {
+                    Button(onClick = { onSave(viewer.localFile, content); savedContent = content }, enabled = dirty, modifier = Modifier.padding(end = 8.dp)) {
                         Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Save")

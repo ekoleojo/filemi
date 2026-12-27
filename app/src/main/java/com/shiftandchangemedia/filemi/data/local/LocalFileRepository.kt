@@ -16,6 +16,27 @@ class LocalFileRepository(private val context: Context) {
 
     fun primaryStoragePath(): String = Environment.getExternalStorageDirectory().absolutePath
 
+    /** Most recently modified files under [rootPath] (bounded breadth-first scan). */
+    suspend fun recentFiles(rootPath: String, limit: Int = 20, maxVisited: Int = 6000): List<FileItem> =
+        withContext(Dispatchers.IO) {
+            val queue = ArrayDeque<File>()
+            queue.add(File(rootPath))
+            val found = ArrayList<File>()
+            var visited = 0
+            while (queue.isNotEmpty() && visited < maxVisited) {
+                val dir = queue.removeFirst()
+                val children = dir.listFiles() ?: continue
+                for (c in children) {
+                    visited++
+                    if (c.name.startsWith(".")) continue
+                    if (c.isDirectory) {
+                        if (c.name != "Android") queue.add(c)
+                    } else found.add(c)
+                }
+            }
+            found.sortedByDescending { it.lastModified() }.take(limit).map { it.toFileItem() }
+        }
+
     fun getStorageRoots(): List<StorageRoot> {
         val roots = mutableListOf<StorageRoot>()
         val primary = Environment.getExternalStorageDirectory()

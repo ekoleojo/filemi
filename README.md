@@ -42,8 +42,8 @@ End users never configure anything — they just tap **Continue with Google** an
    *(If publishing on Google Play with Play App Signing, also add the App Signing SHA-1 from Play Console → Setup → App signing.)*
 
 ## Deliverables
-- **Signed Release APK**: `release/Filemi-v1.1.0.apk`
-- **Play Store Bundle (AAB)**: `release/Filemi-v1.1.0.aab`
+- **Signed Release APK**: `release/Filemi-v1.2.0.apk`
+- **Play Store Bundle (AAB)**: `release/Filemi-v1.2.0.aab`
 - **Store Graphics**: `store-assets/app-icon-512x512.png`, `store-assets/feature-graphic-1024x500.png`
 - **Privacy Policy**: `PRIVACY_POLICY.md`
 

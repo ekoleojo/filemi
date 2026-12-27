@@ -43,6 +43,10 @@ fun FilemiRoot(
 
     FilemiTheme(darkTheme = state.darkTheme) {
         val activeViewer = state.activeViewer
+        androidx.activity.compose.BackHandler(
+            enabled = (state.destination != MainDestination.HOME || activeViewer != null || state.selectedIds.isNotEmpty()) &&
+                activeViewer !is com.shiftandchangemedia.filemi.ui.state.ActiveViewer.TextEditor
+        ) { viewModel.handleBack() }
         if (activeViewer != null) {
             ViewerOverlay(
                 viewer = activeViewer,
@@ -108,6 +112,7 @@ fun FilemiRoot(
                                 if (bm.source == FileSource.LOCAL) viewModel.navigateLocal(bm.path)
                                 else viewModel.selectDestination(MainDestination.CLOUD)
                             },
+                            onOpenRecent = { viewModel.openFileItem(it) },
                             onNavigateDestination = { viewModel.selectDestination(it) },
                             onOpenDriveShared = {
                                 viewModel.selectDestination(MainDestination.CLOUD)

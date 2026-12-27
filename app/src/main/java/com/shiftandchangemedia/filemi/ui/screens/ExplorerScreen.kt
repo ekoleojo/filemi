@@ -453,6 +453,7 @@ fun ExplorerScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ExplorerPane(
     tab: ExplorerTab,
@@ -494,8 +495,13 @@ private fun ExplorerPane(
             }
         }
 
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+            isRefreshing = tab.isLoading && tab.items.isNotEmpty(),
+            onRefresh = { viewModel.loadTab(tabIndex) },
+            modifier = Modifier.fillMaxSize()
+        ) {
         when {
-            tab.isLoading -> {
+            tab.isLoading && tab.items.isEmpty() -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
@@ -505,6 +511,9 @@ private fun ExplorerPane(
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(36.dp))
                         Text(tab.error, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (tab.error.contains("permission", ignoreCase = true) || tab.error.contains("denied", ignoreCase = true)) {
+                            Button(onClick = { viewModel.openAllFilesSettings() }) { Text("Grant file access") }
+                        }
                         Button(onClick = { viewModel.loadTab(tabIndex) }) { Text("Retry") }
                     }
                 }
@@ -569,6 +578,7 @@ private fun ExplorerPane(
                     }
                 }
             }
+        }
         }
     }
 }

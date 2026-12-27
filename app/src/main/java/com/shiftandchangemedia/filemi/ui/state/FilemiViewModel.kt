@@ -58,6 +58,7 @@ data class FilemiUiState(
     val activeTabIndex: Int = 0,
     val dualPaneEnabled: Boolean = false,
     val secondaryTabIndex: Int = 1,
+    val recentFiles: List<FileItem> = emptyList(),
     val selectedIds: Set<String> = emptySet(),
     val clipboard: ClipboardState = ClipboardState(),
     val isBusy: Boolean = false,
@@ -182,10 +183,19 @@ class FilemiViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         loadTab(0)
+        loadRecentFiles()
         loadTrash()
         loadVaultItems()
         if (accounts.isNotEmpty() && _uiState.value.driveItems.isEmpty()) {
             loadDriveCurrentFolder()
+        }
+    }
+
+    fun loadRecentFiles() {
+        viewModelScope.launch {
+            val items = runCatching { container.localFiles.recentFiles(container.localFiles.primaryStoragePath()) }
+                .getOrDefault(emptyList())
+            _uiState.update { it.copy(recentFiles = items) }
         }
     }
 
@@ -196,6 +206,7 @@ class FilemiViewModel(application: Application) : AndroidViewModel(application) 
         val roots = container.localFiles.getStorageRoots()
         _uiState.update { it.copy(hasAllFilesPermission = hasAllFiles, storageRoots = roots) }
         if (hasAllFiles) {
+            loadRecentFiles()
             navigateLocal(container.localFiles.primaryStoragePath())
         }
     }
@@ -746,6 +757,40 @@ class FilemiViewModel(application: Application) : AndroidViewModel(application) 
                 emitMessage("Saved ${file.name}")
             }.onFailure { emitMessage(it.message ?: "Save failed") }
         }
+    }
+
+    fun openAllFilesSettings() {
+        val ctx = getApplication<Application>()
+        val intent = Intent(
+            android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+            android.net.Uri.parse("package:${ctx.packageName}")
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { ctx.startActivity(intent) }
+    }
+
+    /** Handles the system back button. Returns true if consumed. */
+    fun handleBack(): Boolean {
+        val s = _uiState.value
+        if (s.activeViewer != null) { closeViewer(); return true }
+        if (s.selectedIds.isNotEmpty()) { clearSelection(); return true }
+        when (s.destination) {
+            MainDestination.HOME -> return false
+            MainDestination.EXPLORER -> {
+                val tab = s.tabs.getOrNull(s.activeTabIndex)
+                val atRoot = tab != null && tab.source == FileSource.LOCAL &&
+                    tab.currentPath == container.localFiles.primaryStoragePath()
+                if (tab == null || atRoot || !navigateUp()) {
+                    _uiState.update { it.copy(destination = MainDestination.HOME) }
+                }
+            }
+            MainDestination.CLOUD -> {
+                val stack = s.driveFolderStack
+                if (stack.size > 1) navigateDriveBreadcrumb(stack.size - 2)
+                else _uiState.update { it.copy(destination = MainDestination.HOME) }
+            }
+            else -> _uiState.update { it.copy(destination = MainDestination.HOME) }
+        }
+        return true
     }
 
     fun closeViewer() {

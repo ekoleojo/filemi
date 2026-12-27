@@ -38,7 +38,8 @@ fun HomeScreen(
     onOpenBookmark: (Bookmark) -> Unit,
     onNavigateDestination: (MainDestination) -> Unit,
     onOpenDriveShared: () -> Unit,
-    onSignInWithGoogle: () -> Unit
+    onSignInWithGoogle: () -> Unit,
+    onOpenRecent: (FileItem) -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -136,6 +137,56 @@ fun HomeScreen(
                             Text("${wifiState.folderName} • ${wifiState.url}", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFD1FAE5))
                         }
                         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.White)
+                    }
+                }
+            }
+        }
+
+        // Quick Actions
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    Triple("Backup", Icons.Default.CloudUpload, MainDestination.BACKUP_SHARE),
+                    Triple("Share", Icons.Default.Share, MainDestination.BACKUP_SHARE),
+                    Triple("Clean up", Icons.Default.CleaningServices, MainDestination.TOOLS),
+                    Triple("Vault", Icons.Default.Lock, MainDestination.TOOLS)
+                ).forEach { (label, icon, dest) ->
+                    OutlinedCard(
+                        onClick = { onNavigateDestination(dest) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.height(4.dp))
+                            Text(label, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Recent Files
+        if (state.recentFiles.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Recent Files", style = MaterialTheme.typography.titleMedium)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(state.recentFiles, key = { it.id }) { f ->
+                            val (icon, tint) = com.shiftandchangemedia.filemi.ui.components.fileIconAndTint(f)
+                            Card(onClick = { onOpenRecent(f) }, modifier = Modifier.width(110.dp)) {
+                                Column(
+                                    Modifier.padding(10.dp).fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(32.dp))
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(f.name, maxLines = 2, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
                     }
                 }
             }
