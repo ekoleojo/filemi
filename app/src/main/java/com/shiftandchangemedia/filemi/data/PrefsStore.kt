@@ -24,8 +24,16 @@ class PrefsStore(context: Context) {
 
     // --- App Settings ---
     var darkThemeEnabled: Boolean
-        get() = prefs.getBoolean(KEY_DARK_THEME, true)
+        get() = prefs.getBoolean(KEY_DARK_THEME, false)
         set(value) = prefs.edit().putBoolean(KEY_DARK_THEME, value).apply()
+
+    var sortFieldName: String
+        get() = prefs.getString("sort_field", "NAME") ?: "NAME"
+        set(value) = prefs.edit().putString("sort_field", value).apply()
+
+    var sortDirectionName: String
+        get() = prefs.getString("sort_direction", "ASC") ?: "ASC"
+        set(value) = prefs.edit().putString("sort_direction", value).apply()
 
     var showHiddenByDefault: Boolean
         get() = prefs.getBoolean(KEY_SHOW_HIDDEN, false)

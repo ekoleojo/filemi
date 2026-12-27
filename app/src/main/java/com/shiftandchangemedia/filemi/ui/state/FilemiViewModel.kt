@@ -148,7 +148,9 @@ class FilemiViewModel(application: Application) : AndroidViewModel(application) 
                     source = FileSource.LOCAL,
                     currentPath = startPath,
                     breadcrumbs = container.localFiles.buildBreadcrumbs(startPath),
-                    showHidden = showHidden
+                    showHidden = showHidden,
+                    sortField = savedSortField(),
+                    sortDirection = savedSortDirection()
                 ),
                 ExplorerTab(
                     title = "Downloads",
@@ -156,7 +158,9 @@ class FilemiViewModel(application: Application) : AndroidViewModel(application) 
                     currentPath = File(container.localFiles.primaryStoragePath(), "Download").let {
                         if (it.exists() && hasAllFiles) it.absolutePath else startPath
                     },
-                    showHidden = showHidden
+                    showHidden = showHidden,
+                    sortField = savedSortField(),
+                    sortDirection = savedSortDirection()
                 )
             )
         } else {
@@ -256,7 +260,9 @@ class FilemiViewModel(application: Application) : AndroidViewModel(application) 
             source = FileSource.LOCAL,
             currentPath = path,
             breadcrumbs = container.localFiles.buildBreadcrumbs(path),
-            showHidden = _uiState.value.showHiddenByDefault
+            showHidden = _uiState.value.showHiddenByDefault,
+            sortField = savedSortField(),
+            sortDirection = savedSortDirection()
         )
         _uiState.update {
             val updated = it.tabs + newTab
@@ -433,7 +439,15 @@ class FilemiViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private fun savedSortField(): SortField =
+        runCatching { SortField.valueOf(prefs.sortFieldName) }.getOrDefault(SortField.NAME)
+
+    private fun savedSortDirection(): SortDirection =
+        runCatching { SortDirection.valueOf(prefs.sortDirectionName) }.getOrDefault(SortDirection.ASC)
+
     fun updateSort(field: SortField, direction: SortDirection, tabIndex: Int = _uiState.value.activeTabIndex) {
+        prefs.sortFieldName = field.name
+        prefs.sortDirectionName = direction.name
         updateTab(tabIndex) {
             it.copy(
                 sortField = field,

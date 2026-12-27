@@ -179,7 +179,7 @@ class MainActivity : AppCompatActivity() {
         }
         val statusCode = (err as? ApiException)?.statusCode
         val friendly = when (statusCode) {
-            10 -> "App signing SHA-1 needs one-time registration in Google Cloud Console for native 1-tap Google login."
+            10, 12500 -> "Google sign-in isn't enabled in this build yet. Public Drive links still work without signing in."
             7 -> "No internet connection. Connect to Wi-Fi or mobile data and try again."
             16 -> "Google sign-in cancelled."
             else -> "Google sign-in couldn't complete (${err.localizedMessage ?: "unknown error"}). Try again or check ⋮ → Developer OAuth Settings."

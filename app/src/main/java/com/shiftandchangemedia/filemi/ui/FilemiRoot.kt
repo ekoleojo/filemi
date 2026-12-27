@@ -71,13 +71,14 @@ fun FilemiRoot(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
                 if (!useNavRail) {
-                    NavigationBar {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
                         navItems.forEach { (dest, icon) ->
                             NavigationBarItem(
                                 selected = state.destination == dest,
                                 onClick = { viewModel.selectDestination(dest) },
                                 icon = { Icon(icon, contentDescription = dest.label) },
-                                label = { Text(dest.label, maxLines = 1) }
+                                label = { Text(dest.label, maxLines = 1) },
+                                alwaysShowLabel = false
                             )
                         }
                     }

@@ -46,49 +46,16 @@ fun HomeScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Brand Header
+        // Header
         item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(Color(0xFF312E81), Color(0xFF1E1B4B), Color(0xFF064E3B))
-                        )
-                    )
-                    .padding(20.dp)
-            ) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.FolderCopy, contentDescription = null, tint = EmeraldCloud, modifier = Modifier.size(28.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text("Filemi", style = MaterialTheme.typography.headlineMedium, color = Color.White)
-                        Spacer(Modifier.weight(1f))
-                        AssistChip(
-                            onClick = { onNavigateDestination(MainDestination.BACKUP_SHARE) },
-                            label = {
-                                Text(
-                                    if (wifiState.isRunning) "Wi-Fi Live" else "${state.publishedFolders.size} Online",
-                                    color = Color.White
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.Public,
-                                    contentDescription = null,
-                                    tint = EmeraldCloud,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Text("Filemi", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                if (wifiState.isRunning || state.publishedFolders.isNotEmpty()) {
+                    TextButton(onClick = { onNavigateDestination(MainDestination.BACKUP_SHARE) }) {
+                        Icon(Icons.Default.Public, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (wifiState.isRunning) "Wi-Fi live" else "${state.publishedFolders.size} online")
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Local Storage • Google Drive Shared Folders • Auto Backup • Public Online Sharing",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFFCBD5E1)
-                    )
                 }
             }
         }
@@ -97,14 +64,14 @@ fun HomeScreen(
         if (!state.hasAllFilesPermission) {
             item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f)),
-                    shape = RoundedCornerShape(16.dp)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Security, contentDescription = null, tint = AmberFolder)
+                        Icon(Icons.Default.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("Enable Full Storage Access", fontWeight = FontWeight.SemiBold)
@@ -125,18 +92,18 @@ fun HomeScreen(
         if (wifiState.isRunning) {
             item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF064E3B).copy(alpha = 0.55f)),
-                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth().clickable { onNavigateDestination(MainDestination.BACKUP_SHARE) }
                 ) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.WifiTethering, contentDescription = null, tint = EmeraldCloud)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Wi-Fi Web Share Running", fontWeight = FontWeight.Bold, color = Color.White)
-                            Text("${wifiState.folderName} • ${wifiState.url}", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFD1FAE5))
+                            Text("Wi-Fi Web Share Running", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                            Text("${wifiState.folderName} • ${wifiState.url}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.White)
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -151,7 +118,9 @@ fun HomeScreen(
                     Triple("Clean up", Icons.Default.CleaningServices, MainDestination.TOOLS),
                     Triple("Vault", Icons.Default.Lock, MainDestination.TOOLS)
                 ).forEach { (label, icon, dest) ->
-                    OutlinedCard(
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        shape = RoundedCornerShape(12.dp),
                         onClick = { onNavigateDestination(dest) },
                         modifier = Modifier.weight(1f)
                     ) {
@@ -176,7 +145,7 @@ fun HomeScreen(
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(state.recentFiles, key = { it.id }) { f ->
                             val (icon, tint) = com.shiftandchangemedia.filemi.ui.components.fileIconAndTint(f)
-                            Card(onClick = { onOpenRecent(f) }, modifier = Modifier.width(110.dp)) {
+                            Card(onClick = { onOpenRecent(f) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), shape = RoundedCornerShape(12.dp), modifier = Modifier.width(110.dp)) {
                                 Column(
                                     Modifier.padding(10.dp).fillMaxWidth(),
                                     horizontalAlignment = Alignment.CenterHorizontally
@@ -230,7 +199,7 @@ fun HomeScreen(
         item {
             Text("Google Drive & Cloud", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
-            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val acc = state.activeDriveAccount
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -278,12 +247,12 @@ fun HomeScreen(
             Text("Quick Categories", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             val categories = listOf(
-                Triple(MediaCategory.IMAGES, Icons.Default.Image, Color(0xFFF472B6)),
-                Triple(MediaCategory.VIDEOS, Icons.Default.Movie, Color(0xFFFB923C)),
-                Triple(MediaCategory.AUDIO, Icons.Default.AudioFile, Color(0xFFA78BFA)),
-                Triple(MediaCategory.DOCUMENTS, Icons.Default.Description, CyanAccent),
-                Triple(MediaCategory.ARCHIVES, Icons.Default.FolderZip, AmberFolder),
-                Triple(MediaCategory.APKS, Icons.Default.Android, EmeraldCloud)
+                Triple(MediaCategory.IMAGES, Icons.Default.Image, QuietGrey),
+                Triple(MediaCategory.VIDEOS, Icons.Default.Movie, QuietGrey),
+                Triple(MediaCategory.AUDIO, Icons.Default.AudioFile, QuietGrey),
+                Triple(MediaCategory.DOCUMENTS, Icons.Default.Description, QuietGrey),
+                Triple(MediaCategory.ARCHIVES, Icons.Default.FolderZip, QuietGrey),
+                Triple(MediaCategory.APKS, Icons.Default.Android, QuietGrey)
             )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 categories.chunked(3).forEach { rowItems ->
@@ -362,7 +331,7 @@ fun HomeScreen(
 @Composable
 private fun StorageVolumeCard(root: StorageRoot, onClick: () -> Unit) {
     Card(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
         Column(Modifier.padding(16.dp)) {

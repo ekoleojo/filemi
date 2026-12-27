@@ -10,57 +10,59 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-val IndigoPrimary = Color(0xFF6366F1)
-val IndigoBright = Color(0xFF818CF8)
-val EmeraldCloud = Color(0xFF34D399)
-val AmberFolder = Color(0xFFF59E0B)
-val CyanAccent = Color(0xFF38BDF8)
-val RoseDanger = Color(0xFFFB7185)
+// Minimalist palette: neutral greys with a single calm accent.
+val Accent = Color(0xFF2563EB)
+val IndigoPrimary = Accent
+val IndigoBright = Color(0xFF8B93A1)
+val EmeraldCloud = Color(0xFF2563EB)
+val AmberFolder = Color(0xFF2563EB)
+val CyanAccent = Color(0xFF2563EB)
+val RoseDanger = Color(0xFFDC2626)
+val QuietGrey = Color(0xFF8B93A1)
 
 private val FilemiDarkColors = darkColorScheme(
-    primary = IndigoBright,
-    onPrimary = Color(0xFF0B1020),
-    primaryContainer = Color(0xFF312E81),
-    onPrimaryContainer = Color(0xFFE0E7FF),
-    secondary = EmeraldCloud,
-    onSecondary = Color(0xFF042F2E),
-    secondaryContainer = Color(0xFF064E3B),
-    onSecondaryContainer = Color(0xFFD1FAE5),
-    tertiary = AmberFolder,
-    onTertiary = Color(0xFF271500),
-    background = Color(0xFF0B1020),
-    onBackground = Color(0xFFF1F5F9),
-    surface = Color(0xFF111936),
-    onSurface = Color(0xFFF1F5F9),
-    surfaceVariant = Color(0xFF1A2548),
-    onSurfaceVariant = Color(0xFF94A3B8),
-    outline = Color(0xFF334155),
-    error = RoseDanger,
-    onError = Color(0xFF2C0610)
+    primary = Color(0xFF7AA2FF),
+    onPrimary = Color(0xFF0A0A0A),
+    primaryContainer = Color(0xFF1C2433),
+    onPrimaryContainer = Color(0xFFE6EDFF),
+    secondary = Color(0xFF9AA0A6),
+    onSecondary = Color(0xFF0A0A0A),
+    secondaryContainer = Color(0xFF1E1E1E),
+    onSecondaryContainer = Color(0xFFE6E6E6),
+    tertiary = Color(0xFF9AA0A6),
+    background = Color(0xFF0E0E0F),
+    onBackground = Color(0xFFEDEDED),
+    surface = Color(0xFF0E0E0F),
+    onSurface = Color(0xFFEDEDED),
+    surfaceVariant = Color(0xFF1A1A1C),
+    onSurfaceVariant = Color(0xFF9A9AA0),
+    outline = Color(0xFF2A2A2D),
+    error = Color(0xFFF87171),
+    onError = Color(0xFF1A0505)
 )
 
 private val FilemiLightColors = lightColorScheme(
-    primary = Color(0xFF4F46E5),
+    primary = Accent,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE0E7FF),
-    onPrimaryContainer = Color(0xFF1E1B4B),
-    secondary = Color(0xFF059669),
+    primaryContainer = Color(0xFFEAF0FF),
+    onPrimaryContainer = Color(0xFF0B1B4D),
+    secondary = Color(0xFF5F6368),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD1FAE5),
-    onSecondaryContainer = Color(0xFF064E3B),
-    tertiary = Color(0xFFD97706),
-    background = Color(0xFFF8FAFC),
-    onBackground = Color(0xFF0F172A),
+    secondaryContainer = Color(0xFFF1F1F2),
+    onSecondaryContainer = Color(0xFF1F1F1F),
+    tertiary = Color(0xFF5F6368),
+    background = Color.White,
+    onBackground = Color(0xFF111111),
     surface = Color.White,
-    onSurface = Color(0xFF0F172A),
-    surfaceVariant = Color(0xFFE2E8F0),
-    onSurfaceVariant = Color(0xFF475569),
-    outline = Color(0xFFCBD5E1),
-    error = Color(0xFFE11D48)
+    onSurface = Color(0xFF111111),
+    surfaceVariant = Color(0xFFF4F4F5),
+    onSurfaceVariant = Color(0xFF6B6B70),
+    outline = Color(0xFFE4E4E7),
+    error = RoseDanger
 )
 
 private val FilemiTypography = Typography(
-    headlineMedium = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
+    headlineMedium = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp),
     titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
     titleMedium = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
     bodyLarge = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Normal),

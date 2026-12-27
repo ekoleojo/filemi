@@ -368,6 +368,17 @@ fun ExplorerScreen(
                             contextItem = null; viewModel.shareFileExternally(File(item.path), item.mimeType)
                         }
                     }
+                    val lowerName = item.name.lowercase()
+                    if (item.source == FileSource.LOCAL && !item.isDirectory &&
+                        listOf(".zip", ".7z", ".tar", ".tar.gz", ".tgz", ".gz", ".jar").any { lowerName.endsWith(it) }
+                    ) {
+                        ContextActionRow("Extract Here", Icons.Default.Unarchive) {
+                            contextItem = null
+                            val archive = File(item.path)
+                            val folderName = archive.name.substringBeforeLast('.').removeSuffix(".tar")
+                            viewModel.extractArchive(archive, File(archive.parentFile, folderName).absolutePath)
+                        }
+                    }
                     ContextActionRow("Copy", Icons.Default.ContentCopy) {
                         contextItem = null; viewModel.copySelected(listOf(item), ClipboardMode.COPY)
                     }

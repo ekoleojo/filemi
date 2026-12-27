@@ -35,22 +35,19 @@ import java.io.File
 
 fun fileIconAndTint(item: FileItem): Pair<ImageVector, Color> {
     if (item.isDirectory) {
-        return when {
-            item.source == FileSource.GDRIVE && item.isShared -> Icons.Default.FolderShared to EmeraldCloud
-            item.source == FileSource.GDRIVE -> Icons.Default.Folder to CyanAccent
-            else -> Icons.Default.Folder to AmberFolder
-        }
+        return (if (item.source == FileSource.GDRIVE && item.isShared) Icons.Default.FolderShared else Icons.Default.Folder) to Accent
     }
-    return when {
-        item.mimeType.startsWith("image/") -> Icons.Default.Image to Color(0xFFF472B6)
-        item.mimeType.startsWith("video/") -> Icons.Default.Movie to Color(0xFFFB923C)
-        item.mimeType.startsWith("audio/") -> Icons.Default.AudioFile to Color(0xFFA78BFA)
-        item.mimeType == "application/pdf" || item.extension == "pdf" -> Icons.Default.PictureAsPdf to RoseDanger
-        item.extension == "apk" -> Icons.Default.Android to EmeraldCloud
-        Formatters.isArchive(item.name) -> Icons.Default.FolderZip to Color(0xFFFBBF24)
-        Formatters.isTextEditable(item.name, item.mimeType) -> Icons.Default.Description to CyanAccent
-        else -> Icons.Default.InsertDriveFile to IndigoBright
+    val icon = when {
+        item.mimeType.startsWith("image/") -> Icons.Default.Image
+        item.mimeType.startsWith("video/") -> Icons.Default.Movie
+        item.mimeType.startsWith("audio/") -> Icons.Default.AudioFile
+        item.mimeType == "application/pdf" || item.extension == "pdf" -> Icons.Default.PictureAsPdf
+        item.extension == "apk" -> Icons.Default.Android
+        Formatters.isArchive(item.name) -> Icons.Default.FolderZip
+        Formatters.isTextEditable(item.name, item.mimeType) -> Icons.Default.Description
+        else -> Icons.Default.InsertDriveFile
     }
+    return icon to QuietGrey
 }
 
 @OptIn(ExperimentalFoundationApi::class)
